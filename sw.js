@@ -1,10 +1,8 @@
 /* Fichaje Manterola: funciona sin conexión. La app se sirve desde la caché y se actualiza en segundo plano.
    Al publicar cambios, sube el número de CACHE para que los móviles descarguen la versión nueva. */
-var CACHE = "fichaje-manterola-v1";
+var CACHE = "fichaje-manterola-v2";
 var SHELL = ["./", "index.html", "manifest.webmanifest",
   "vendor/jspdf-2.5.1.umd.min.js", "vendor/jspdf-autotable-3.8.2.min.js",
-  "fonts/libre-franklin-latin-400-normal.woff2", "fonts/libre-franklin-latin-600-normal.woff2",
-  "fonts/libre-franklin-latin-800-normal.woff2", "fonts/jetbrains-mono-latin-500-normal.woff2",
   "icons/favicon-32.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
