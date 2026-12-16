@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fichaje Manterola</title>
+<meta name="description" content="Registro de horas extra de la campaña de Navidad en Manterola.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fichaje">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="vendor/jspdf-2.5.1.umd.min.js"></script>
+<script src="vendor/jspdf-autotable-3.8.2.min.js"></script>
+<style>
+/* VOICE: herramienta de trabajo, sobria, cifras primero
+   IDEA: la ficha de fichar: una tarjeta perforada con sellos de hora
+   PICTURE: la tarjeta de resumen con las tres cifras grandes, y el registro como columna de sellos
+   COLOUR and TYPE: papel blanco, tinta carbón, sello rojo carmín; Libre Franklin + mono para horas
+   LAYOUT: una columna; resumen arriba, registro debajo; Fichar y Exportar en una barra fija siempre visible; el formulario se abre en una ventana */
+/* Tipografías incluidas en el repositorio (fonts/), para que funcionen sin conexión */
+@font-face{font-family:"Libre Franklin";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/libre-franklin-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Libre Franklin";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/libre-franklin-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Libre Franklin";font-style:normal;font-weight:800;font-display:swap;src:url(fonts/libre-franklin-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#141414);--card:light-dark(#ffffff,#1e1e1e);--ink:light-dark(#1b1b1b,#ecebe7);--mute:light-dark(#6b6a66,#a3a29d);--line:light-dark(#dedcd6,#333);--acc:light-dark(#b3261e,#ef6b62);--soft:light-dark(#f1ece6,#262220)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:clamp(18px,4vw,40px) 16px 60px;padding-top:calc(clamp(18px,4vw,40px) + env(safe-area-inset-top,0px))}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 4px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 20px;font-size:14px}
+.ficha{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;position:relative;box-shadow:0 1px 0 var(--line),0 10px 30px -18px rgba(0,0,0,.35)}
+.ficha::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;border-radius:14px 14px 0 0;background:radial-gradient(circle at 10px 5px,var(--bg) 3px,transparent 3.5px) 0 0/20px 10px repeat-x}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:6px}
+.k{border-left:2px solid var(--line);padding-left:12px}
+.k:first-child{border-left-color:var(--acc)}
+.k b{display:block;font-size:clamp(26px,6.5vw,40px);font-weight:800;line-height:1.05;white-space:nowrap}
+.k span{font-size:13px;color:var(--mute)}
+.k small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+h2{font-size:18px;margin:30px 0 10px}
+form{display:grid;gap:12px}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+input[type=date],input[type=time],input[type=text]{font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px;width:100%}
+#tr{display:grid;gap:10px}
+.tramo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.tramo .rm{min-height:44px}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink)}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+button{font:600 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.g{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.addt{justify-self:start}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button.xl{min-height:68px;font-size:20px;font-weight:800;line-height:1.15;border-radius:14px}
+button.pri{background:var(--acc);border-color:var(--acc)}
+.cprow{margin-top:14px}
+dialog{width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{padding:20px}
+dialog h2{margin:0;font-size:22px;outline:none}
+dialog h3{margin:8px 0 0;font-size:16px}
+@media(max-width:600px){dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;border-width:1px 0 0}dialog form{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}}
+.fija{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -10px 30px -18px rgba(0,0,0,.45);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.fija .acc,.fija .msg{max-width:688px;margin-inline:auto}
+.fija .msg{margin-top:0;margin-bottom:8px}.fija .msg:empty{display:none}
+html{scroll-padding-bottom:140px}
+main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+@media(max-width:600px){button.xl{font-size:17px;padding:0 10px}}
+.prev{font-size:14px;color:var(--mute);min-height:20px}
+.log{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.log li{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.d{font-weight:600;white-space:nowrap}
+.t{font:500 14px "JetBrains Mono",monospace}
+.x{font-weight:800;white-space:nowrap;text-align:right}.xm{display:block;font-size:13px;font-weight:600;color:var(--acc)}
+.tag{font-size:12px;color:var(--acc);display:block;font-weight:600}
+.mini{min-height:36px;padding:0 10px;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.msg{font-size:14px;color:var(--acc);min-height:20px;margin-top:8px}
+.empty{color:var(--mute);padding:16px 0}
+.des{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}
+.des th,.des td{padding:8px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.des th:first-child,.des td:first-child{text-align:left;white-space:normal}
+.des thead th{font-size:13px;color:var(--mute);font-weight:600}
+.des tr.tot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
+.amsg{font-size:14px;color:var(--acc);min-height:20px}
+@media(max-width:600px){.big{grid-template-columns:1fr;gap:12px}.k b{font-size:34px}.log li{grid-template-columns:1fr auto auto}.t{grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+<main>
+<h1>Horas extra en Manterola</h1>
+<p class="sub">Campaña de Navidad · 24/11/2026 – 06/01/2027 · horas extra a 11 €</p>
+
+<dialog id="dg" aria-labelledby="dgt">
+<form id="f" autocomplete="off">
+  <h2 id="dgt" tabindex="-1" autofocus>Fichar un día</h2>
+  <label>Fecha<input type="date" id="fd" required min="2026-11-23" max="2027-01-06"></label>
+  <div id="tr"></div>
+  <button type="button" class="g addt mini" id="addt">+ Añadir otro tramo</button>
+  <label class="chk"><input type="checkbox" id="fx" autocomplete="off"> Festivo: todas las horas cuentan como extra</label>
+  <div class="prev" id="pv"></div>
+  <div class="acc">
+    <button type="submit" class="xl pri">Guardar</button>
+    <button type="button" class="xl g" id="cx">Cancelar</button>
+  </div>
+</form>
+</dialog>
+
+<dialog id="aj" aria-labelledby="ajt">
+<form id="af" autocomplete="off">
+  <h2 id="ajt" tabindex="-1" autofocus>Ajustes</h2>
+  <label>Salario bruto anual (€)<input type="text" id="sal" inputmode="decimal" placeholder="Ej.: 15000,00"></label>
+  <p class="note" style="margin:0">Se guarda solo en este móvil. Sirve para calcular la media de horas extra al día para llegar a 3.000 € netos.</p>
+  <button type="submit" class="pri">Guardar salario</button>
+  <h3>Copia de seguridad</h3>
+  <p class="note" style="margin:0">Guarda tus días fichados en un archivo, o recupéralos desde una copia. Al importar, los días de la copia sustituyen a los de la misma fecha; el resto se conserva.</p>
+  <div class="acc">
+    <button type="button" class="g" id="bx">Exportar copia</button>
+    <button type="button" class="g" id="bi">Importar copia</button>
+  </div>
+  <input type="file" id="bf" accept=".json,application/json" hidden>
+  <div class="amsg" id="am" role="status"></div>
+  <button type="button" class="g" id="ac">Cerrar</button>
+</form>
+</dialog>
+
+<section class="ficha" aria-label="Resumen">
+  <div class="big">
+    <div class="k"><span>Horas extra hechas</span><b id="kH">0 h</b><small id="kHe">desde el 23/11</small></div>
+    <div class="k"><span>Ganado en horas extra</span><b id="kG">0 €</b><small id="kGb">a 11 € la hora</small></div>
+    <div class="k"><span>Para 3.000 € netos</span><b id="kM">–</b><small id="kMs">de media al día</small></div>
+  </div>
+  <table class="des" aria-label="Ganado en horas extra por semana">
+    <thead><tr><th>Ganado en horas extra</th><th>Horas</th><th>Importe</th></tr></thead>
+    <tbody id="dW"></tbody>
+  </table>
+</section>
+
+<h2>Registro</h2>
+<ul class="log" id="log"></ul>
+
+<div class="row cprow"><button type="button" class="g" id="cp">Copiar informe</button><button type="button" class="g" id="aj-o" aria-haspopup="dialog">Ajustes</button></div>
+<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
+</main>
+<div class="fija">
+  <div class="msg" id="msg" role="status"></div>
+  <div class="acc">
+    <button type="button" class="xl pri" id="fi" aria-haspopup="dialog">Fichar</button>
+    <button type="button" class="xl" id="dl">Exportar hoja de horas</button>
+  </div>
+</div>
+
+<script>
+{
+const RATE=11, GOAL=3000, START='2026-11-24', END='2027-01-06';
+const DAYS=44, NS=0.9145, NX=1;
+/* El salario bruto anual no está en el código: se escribe una vez en «Ajustes» y se guarda solo en este dispositivo */
+const KD='fichaje', KS='fichaje-salario';
+const salario=()=>{const v=parseFloat(localStorage.getItem(KS));return v>0?v:0};
+const FEST={'2026-11-30':'San Saturnino','2026-12-03':'San Francisco Javier','2026-12-08':'Inmaculada','2026-12-25':'Navidad','2027-01-01':'Año Nuevo','2027-01-06':'Reyes'};
+const OFF=new Set(['2026-12-25']);
+const DN=['dom','lun','mar','mié','jue','vie','sáb'];
+const $=id=>document.getElementById(id);
+let days={};
+
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const today=()=>iso(new Date());
+const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const eur2=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const hm=n=>{let t=Math.round(n*60);const h=Math.floor(t/60),m=t%60;return h+' h'+(m?' '+m+' min':'')};
+const hh=n=>(Math.round(n*100)/100).toLocaleString('es-ES',{maximumFractionDigits:2})+' h';
+const contractH=s=>{const w=parse(s).getDay();if(w===0||FEST[s]||s<START)return 0;return w===6?3:5};
+const autoX=s=>!!FEST[s]||s<START||parse(s).getDay()===0;
+const span=t=>{let w=(mins(t.s)-mins(t.e))/60;if(w<0)w+=24;return w};
+function calc(r){const w=r.tramos.reduce((a,t)=>a+span(t),0);const c=r.todoExtra?0:contractH(r.fecha);return{w,c,x:Math.max(0,w-c)}}
+const horario=(r,sep)=>r.tramos.map(t=>t.e+'–'+t.s).join(sep);
+const fdate=s=>s.split('-').reverse().join('/');
+
+function weeks(list){const m={};list.forEach(r=>{const d=parse(r.fecha),mo=new Date(d);mo.setDate(d.getDate()-((d.getDay()+6)%7));const k=iso(mo);if(!m[k]){const su=new Date(mo);su.setDate(mo.getDate()+6);m[k]={k,lab:'Semana '+mo.getDate()+'/'+(mo.getMonth()+1)+' – '+su.getDate()+'/'+(su.getMonth()+1),h:0}}m[k].h+=calc(r).x});return Object.values(m).sort((a,b)=>a.k<b.k?-1:1)}
+function remainingDays(from){let n=0,d=parse(from);const e=parse(END);while(d<=e){const s=iso(d);if(d.getDay()!==0&&!OFF.has(s))n++;d.setDate(d.getDate()+1)}return n}
+
+function render(){
+  const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?1:-1);
+  let xh=0;list.forEach(r=>xh+=calc(r).x);
+  const xe=xh*RATE, t=today();
+  $('kH').textContent=hh(xh);
+  $('kG').textContent=eur2(xe);$('kGb').textContent='a 11 € la hora';
+  const SAL=salario();
+  if(!SAL){$('kM').textContent='–';$('kMs').textContent='indica tu salario en «Ajustes»'}
+  else{
+  const DAILY=SAL/365, VAC=30*DAYS/365*DAILY, IND=12*DAYS/365*DAILY;
+  const baseNet=(DAYS*DAILY+VAC)*NS+IND, nowFinal=baseNet+xe*NX;
+  const need=GOAL-nowFinal;
+  const from=list.some(r=>r.fecha===t)||t<START?iso(new Date(parse(t<START?START:t).getTime()+864e5)):t;
+  const rd=from>END?0:remainingDays(from);
+  if(need<=0){$('kM').textContent='Listo';$('kMs').textContent='ya llegas a 3.000 €'}
+  else if(!rd){$('kM').textContent='–';$('kMs').textContent='no quedan días'}
+  else{$('kM').textContent=hm(need/(RATE*NX)/rd);$('kMs').textContent='extra de media al día · '+rd+' días restantes'}
+  }
+  const tb=$('dW');tb.innerHTML='';
+  const addRow=(lab,h,cls)=>{const tr=document.createElement('tr');if(cls)tr.className=cls;[lab,hh(h),eur2(h*RATE)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)};
+  weeks(list).forEach(w=>addRow(w.lab,w.h));addRow('Total',xh,'tot');
+  const L=$('log');
+  if(!list.length){L.innerHTML='<li class="empty">Aún no hay días fichados.</li>';return}
+  L.innerHTML='';
+  list.forEach(r=>{const c=calc(r),li=document.createElement('li'),d=parse(r.fecha);
+    const a=document.createElement('div');a.className='d';a.textContent=DN[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
+    const tg=r.todoExtra?(FEST[r.fecha]?'festivo · todo extra':'todo extra'):'';
+    if(tg){const s=document.createElement('span');s.className='tag';s.textContent=tg;a.appendChild(s)}
+    const b=document.createElement('div');b.className='t';b.textContent=horario(r,' y ')+' · '+hh(c.w);
+    const x=document.createElement('div');x.className='x';x.textContent='+'+hh(c.x);const xm=document.createElement('span');xm.className='xm';xm.textContent=eur2(c.x*RATE);x.appendChild(xm);
+    const e=document.createElement('button');e.className='g mini';e.textContent='Editar';e.onclick=()=>edit(r.fecha);
+    li.append(a,b,x,e);L.appendChild(li)});
+}
+
+/* tramos del formulario */
+function addTramo(e,s){const box=$('tr'),row=document.createElement('div');row.className='tramo';
+  const le=document.createElement('label');le.textContent='Entrada';const ie=document.createElement('input');ie.type='time';ie.required=true;ie.value=e||'';le.appendChild(ie);
+  const ls=document.createElement('label');ls.textContent='Salida';const is=document.createElement('input');is.type='time';is.required=true;is.value=s||'';ls.appendChild(is);
+  const del=document.createElement('button');del.type='button';del.className='g mini rm';del.textContent='Quitar';del.setAttribute('aria-label','Quitar tramo');
+  del.onclick=()=>{if(box.children.length>1){row.remove();preview()}};
+  [ie,is].forEach(i=>i.addEventListener('input',preview));
+  row.append(le,ls,del);box.appendChild(row);updRm()}
+function updRm(){const rows=$('tr').children;for(const r of rows)r.querySelector('.rm').style.visibility=rows.length>1?'visible':'hidden'}
+function setTramos(ts){$('tr').innerHTML='';(ts&&ts.length?ts:[{e:'08:00',s:''}]).forEach(t=>addTramo(t.e,t.s));preview()}
+function getTramos(){return[...$('tr').children].map(r=>{const i=r.querySelectorAll('input');return{e:i[0].value,s:i[1].value}})}
+
+function edit(s){const r=days[s];$('fd').value=s;setTramos(r.tramos);$('fx').checked=!!r.todoExtra;preview();if(!$('dg').open)$('dg').showModal();
+  let del=$('delb');if(!del){del=document.createElement('button');del.id='delb';del.type='button';del.className='g full';del.textContent='Borrar este día';$('f').appendChild(del)}
+  del.onclick=()=>{$('dg').close();remove($('fd').value);del.remove();setTramos()}}
+
+function preview(){updRm();const fd=$('fd').value,ts=getTramos();if(!fd||ts.some(t=>!t.e||!t.s)){$('pv').textContent='';return}
+  const c=calc({fecha:fd,tramos:ts,todoExtra:$('fx').checked});
+  $('pv').textContent=hh(c.w)+' trabajadas · '+hh(c.c)+' de contrato · +'+hh(c.x)+' extra ('+eur2(c.x*RATE)+')'}
+
+/* Los días se guardan en este dispositivo (localStorage, clave «fichaje») */
+function saveLocal(){try{localStorage.setItem(KD,JSON.stringify(days));return true}catch(e){$('msg').textContent='No se pudo guardar en este móvil. Exporta una copia desde «Ajustes».';return false}}
+function put(r){days[r.fecha]=r;render();return saveLocal()}
+function remove(s){delete days[s];render();if(saveLocal())$('msg').textContent='Día borrado.'}
+
+const onDate=()=>{const s=$('fd').value;$('fx').checked=autoX(s);if(days[s]){setTramos(days[s].tramos);$('fx').checked=!!days[s].todoExtra}preview()};
+$('fd').addEventListener('change',onDate);$('fd').addEventListener('input',onDate);
+window.addEventListener('pageshow',()=>{if(!$('delb'))$('fx').checked=days[$('fd').value]?!!days[$('fd').value].todoExtra:autoX($('fd').value)});
+$('fx').addEventListener('input',preview);
+$('addt').onclick=()=>{addTramo('','');preview();const ins=$('tr').lastChild.querySelector('input');ins.focus()};
+/* el formulario vive en una ventana: solo aparece al tocar «Fichar» o «Editar» */
+$('fi').addEventListener('click',()=>{const d=$('delb');if(d)d.remove();$('fd').value=today()<START?START:(today()>END?END:today());setTramos();onDate();$('dg').showModal()});
+$('cx').addEventListener('click',()=>$('dg').close());
+$('dg').addEventListener('click',e=>{if(e.target===$('dg'))$('dg').close()});
+let mt;new MutationObserver(()=>{clearTimeout(mt);if($('msg').textContent)mt=setTimeout(()=>{$('msg').textContent=''},6000)}).observe($('msg'),{childList:true});
+$('f').addEventListener('submit',e=>{e.preventDefault();const ts=getTramos().sort((a,b)=>a.e<b.e?-1:1);
+  const r={fecha:$('fd').value,tramos:ts,todoExtra:$('fx').checked};
+  $('dg').close();if(put(r))$('msg').textContent='Guardado: '+fdate(r.fecha)+'.';const d=$('delb');if(d)d.remove();setTramos(r.tramos)});
+
+function report(){const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
+  return ['Día\tHorario\tHoras extra'].concat(list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return DN[d.getDay()]+' '+fdate(r.fecha)+'\t'+horario(r,' y ')+'\t'+hh(c.x)})).join('\n')}
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(report());$('msg').textContent='Informe copiado.'}catch(e){$('msg').textContent='No se pudo copiar.'}};
+function pdf(){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;const doc=new J({unit:'mm',format:'a4'});
+  const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
+  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(27,27,27);doc.text('Fichaje horas Manterola',15,18);
+  const body=list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return[DN[d.getDay()]+' '+fdate(r.fecha),r.tramos.map(t=>'de '+t.e+' a '+t.s).join(' y '),hh(c.x)]});
+  doc.autoTable({theme:'grid',startY:24,styles:{fontSize:10,cellPadding:2.2,lineColor:[222,220,214],lineWidth:.2,textColor:[27,27,27]},headStyles:{fillColor:[241,236,230],textColor:[27,27,27],fontStyle:'bold'},
+    head:[['Día','Horario','Horas extra']],body,columnStyles:{0:{cellWidth:32},2:{halign:'right',cellWidth:30}}});
+  return doc.output('blob')}
+
+/* Entrega de archivos con las funciones del navegador: en el móvil, la hoja de compartir (Guardar en Archivos, WhatsApp, correo…);
+   si no se puede compartir, descarga normal */
+async function entregar(blob,nombre){const file=new File([blob],nombre,{type:blob.type});
+  const tactil=matchMedia('(pointer:coarse)').matches;
+  if(tactil&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:nombre});return 'ok'}catch(e){if(e&&e.name==='AbortError')return 'cancel'}}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=nombre;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);return 'ok'}
+$('dl').onclick=async()=>{const b=pdf();if(!b){$('msg').textContent='No se pudo generar el PDF; recarga la página.';return}
+  try{const r=await entregar(b,'Fichaje_Horas_Manterola_'+today()+'.pdf');$('msg').textContent=r==='cancel'?'Descarga cancelada.':'Informe exportado.'}catch(e){$('msg').textContent='No se pudo exportar el informe.'}};
+
+const norm=v=>{if(!v||!v.fecha)return null;let ts=Array.isArray(v.tramos)?v.tramos.filter(t=>t&&t.e&&t.s).map(t=>({e:String(t.e),s:String(t.s)})):[];
+  if(!ts.length&&v.entrada&&v.salida)ts=[{e:String(v.entrada),s:String(v.salida)}];
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v.fecha))||ts.some(t=>!/^\d{2}:\d{2}$/.test(t.e)||!/^\d{2}:\d{2}$/.test(t.s)))return null;
+  return ts.length?{fecha:String(v.fecha),tramos:ts,todoExtra:!!v.todoExtra}:null};
+try{const raw=JSON.parse(localStorage.getItem(KD)||'{}');for(const k in raw){const n=norm(raw[k]);if(n)days[n.fecha]=n}}catch(e){days={}}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+/* Ajustes: salario y copia de seguridad */
+const am=t=>{$('am').textContent=t};
+$('aj-o').onclick=()=>{const s=salario();$('sal').value=s?s.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}):'';am('');$('aj').showModal()};
+$('ac').onclick=()=>$('aj').close();
+$('aj').addEventListener('click',e=>{if(e.target===$('aj'))$('aj').close()});
+$('af').addEventListener('submit',e=>{e.preventDefault();let t=$('sal').value.replace(/[\s€]/g,'');
+  if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');const v=parseFloat(t);
+  if(!t){localStorage.removeItem(KS);render();am('Salario borrado de este móvil.');return}
+  if(!(v>0)||!isFinite(v)){am('Escribe un importe válido, por ejemplo 15000,00.');return}
+  try{localStorage.setItem(KS,String(Math.round(v*100)/100));render();am('Salario guardado en este móvil.')}catch(err){am('No se pudo guardar el salario.')}});
+$('bx').onclick=async()=>{const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?-1:1);
+  const data={app:'Fichaje Manterola',formato:1,exportado:new Date().toISOString(),dias:list};
+  try{const r=await entregar(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),'Fichaje_Manterola_copia_'+today()+'.json');am(r==='cancel'?'Exportación cancelada.':'Copia exportada: '+list.length+' días.')}catch(e){am('No se pudo exportar la copia.')}};
+$('bi').onclick=()=>{$('bf').value='';$('bf').click()};
+$('bf').addEventListener('change',async()=>{const f=$('bf').files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());const src=Array.isArray(j)?j:Array.isArray(j.dias)?j.dias:Object.values(j||{});
+    const ok=src.map(norm).filter(Boolean);if(!ok.length){am('El archivo no contiene días fichados válidos.');return}
+    ok.forEach(r=>days[r.fecha]=r);render();if(saveLocal())am('Copia importada: '+ok.length+' días.')}
+  catch(e){am('No se pudo leer el archivo. ¿Es una copia de Fichaje Manterola?')}});
+
+$('fd').value=today()<START?START:(today()>END?END:today());$('fx').checked=autoX($('fd').value);
+setTramos();render();
+
+/* Sin conexión: el service worker guarda la app en el móvil */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

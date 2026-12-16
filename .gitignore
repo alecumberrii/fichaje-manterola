@@ -1,0 +1,4 @@
+# Nunca subir datos personales: copias de seguridad ni fichajes
+*.json
+!manifest.webmanifest
+Fichaje_*
