@@ -83,8 +83,8 @@ main{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
 .msg{font-size:15px;color:var(--acc);min-height:20px;margin-top:8px}
 .empty{color:var(--mute);padding:16px 0;display:block!important}
 .des{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px;font-variant-numeric:tabular-nums}
-.des th,.des td{padding:9px 0;border-bottom:.5px solid var(--line);text-align:right;white-space:nowrap}
-.des th:first-child,.des td:first-child{text-align:left;white-space:normal}
+.des th,.des td{padding:9px 0 9px 12px;border-bottom:.5px solid var(--line);text-align:right;white-space:nowrap}
+.des th:first-child,.des td:first-child{text-align:left;padding-left:0;white-space:normal}
 .des thead th{font-size:13px;color:var(--mute);font-weight:500}
 .des tr.tot td{font-weight:700;border-bottom:0}
 .amsg{font-size:15px;color:var(--acc);min-height:20px}
@@ -173,8 +173,8 @@ const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const today=()=>iso(new Date());
 const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 const eur2=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-const hm=n=>{let t=Math.round(n*60);const h=Math.floor(t/60),m=t%60;return h+' h'+(m?' '+m+' min':'')};
-const hh=n=>(Math.round(n*100)/100).toLocaleString('es-ES',{maximumFractionDigits:2})+' h';
+const hm=n=>{const t=Math.round(n*60),h=Math.floor(t/60),m=t%60;return h&&m?h+'\u00a0h\u00a0'+m+'\u00a0min':m?m+'\u00a0min':h+'\u00a0h'};
+const hh=hm;
 const contractH=s=>{const w=parse(s).getDay();if(w===0||FEST[s]||s<START)return 0;return w===6?3:5};
 const autoX=s=>!!FEST[s]||s<START||parse(s).getDay()===0;
 const span=t=>{let w=(mins(t.s)-mins(t.e))/60;if(w<0)w+=24;return w};
