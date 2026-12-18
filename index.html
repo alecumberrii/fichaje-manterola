@@ -77,11 +77,13 @@ dialog h3{margin:10px 0 0;font-size:17px;line-height:22px}
  dialog form::before{content:"";justify-self:center;width:36px;height:5px;border-radius:3px;background:var(--grab);margin:-14px 0 2px}
  dialog form{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}}
 .fija{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
-.fija .acc{grid-template-columns:auto 1fr}.fija .pri{padding:0 32px}
+.fija .acc{grid-template-columns:1fr auto;gap:12px}
+.fija button.xl{min-height:64px;font-size:20px;line-height:25px;letter-spacing:-.45px;padding:0 14px}
+.fija button#fi{padding:0 34px}.fija button#dl{padding:0 10px;white-space:nowrap;font-size:17px;line-height:22px;letter-spacing:-.43px}
 .fija .acc,.fija .msg{max-width:688px;margin-inline:auto}
 .fija .msg{margin-top:0;margin-bottom:8px;text-align:center}.fija .msg:empty{display:none}
-html{scroll-padding-bottom:140px}
-main{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
+html{scroll-padding-bottom:160px}
+main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .prev{font-size:15px;line-height:20px;letter-spacing:-.23px;color:var(--mute);min-height:20px}
 .log{list-style:none;margin:0;padding:0 0 0 20px;background:var(--card);border-radius:var(--r-card);overflow:hidden}
 .log li{display:grid;grid-template-columns:1fr auto auto;gap:2px 12px;align-items:center;padding:12px 16px 12px 0;border-bottom:.5px solid var(--line)}
@@ -163,8 +165,8 @@ main{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
 <div class="fija">
   <div class="msg" id="msg" role="status"></div>
   <div class="acc">
-    <button type="button" class="xl pri" id="fi" aria-haspopup="dialog">Fichar</button>
     <button type="button" class="xl" id="dl">Exportar hoja de horas</button>
+    <button type="button" class="xl pri" id="fi" aria-haspopup="dialog">Fichar</button>
   </div>
 </div>
 
