@@ -92,6 +92,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .t{grid-column:1;grid-row:2;font-size:15px;line-height:20px;letter-spacing:-.23px;color:var(--mute);font-variant-numeric:tabular-nums}
 .x{grid-row:1/3;grid-column:2;font-weight:600;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.xm{display:block;font-size:15px;line-height:20px;letter-spacing:-.23px;font-weight:400;color:var(--mute)}
 .log li>button{grid-row:1/3;grid-column:3}
+.x.neg{color:var(--red)}.tag.falta{color:var(--red);background:light-dark(rgba(255,59,48,.12),rgba(255,69,58,.22))}
 .tag{font-size:12px;line-height:16px;letter-spacing:0;color:var(--acc);display:inline-block;font-weight:600;margin-left:6px;text-transform:none;background:var(--soft);padding:2px 8px;border-radius:999px;vertical-align:2px}
 .mini{min-height:34px;padding:0 14px;font-size:15px;line-height:20px;letter-spacing:-.23px}
 .note{font-size:13px;line-height:18px;letter-spacing:-.08px;color:var(--mute);margin:12px 20px 0}
@@ -160,7 +161,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 <ul class="log" id="log"></ul>
 
 <div class="row cprow"><button type="button" class="g" id="cp">Copiar informe</button><button type="button" class="g" id="aj-o" aria-haspopup="dialog">Ajustes</button></div>
-<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
+<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Si un día de contrato trabajas menos, la diferencia se descuenta de las horas extra; y un día de contrato ya pasado sin fichar cuenta como no trabajado y descuenta sus horas enteras (el día de hoy no se descuenta hasta mañana). Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
 </main>
 <div class="fija">
   <div class="msg" id="msg" role="status"></div>
@@ -193,44 +194,50 @@ const hh=hm;
 const contractH=s=>{const w=parse(s).getDay();if(w===0||FEST[s]||s<START)return 0;return w===6?3:5};
 const autoX=s=>!!FEST[s]||s<START||parse(s).getDay()===0;
 const span=t=>{let w=(mins(t.s)-mins(t.e))/60;if(w<0)w+=24;return w};
-function calc(r){const w=r.tramos.reduce((a,t)=>a+span(t),0);const c=r.todoExtra?0:contractH(r.fecha);return{w,c,x:Math.max(0,w-c)}}
-const horario=(r,sep)=>r.tramos.map(t=>t.e+'–'+t.s).join(sep);
+/* Cada día suma lo que pasa del contrato y resta lo que falta para llegar a él: x puede ser negativo */
+function calc(r){if(r.falta){const c=contractH(r.fecha);return{w:0,c,x:-c}}const w=r.tramos.reduce((a,t)=>a+span(t),0);const c=r.todoExtra?0:contractH(r.fecha);return{w,c,x:w-c}}
+/* Días de contrato ya pasados (hasta ayer) sin fichar: cuentan como no trabajados y restan sus horas de contrato */
+function faltas(){const out=[],t=today();let d=parse(START);while(true){const s=iso(d);if(s>=t||s>END)break;if(!days[s]&&contractH(s)>0)out.push({fecha:s,tramos:[],falta:true});d.setDate(d.getDate()+1)}return out}
+const todos=()=>Object.values(days).concat(faltas());
+const sg=(n,m='\u2212')=>(n<-1e-9?m:'+')+hm(Math.abs(n));
+const eurS=n=>(n<-1e-9?'\u2212':'')+eur2(Math.abs(n));
+const horario=(r,sep)=>r.falta?'Sin fichar':r.tramos.map(t=>t.e+'–'+t.s).join(sep);
 const fdate=s=>s.split('-').reverse().join('/');
 
 function weeks(list){const m={};list.forEach(r=>{const d=parse(r.fecha),mo=new Date(d);mo.setDate(d.getDate()-((d.getDay()+6)%7));const k=iso(mo);if(!m[k]){const su=new Date(mo);su.setDate(mo.getDate()+6);m[k]={k,lab:'Semana '+mo.getDate()+'/'+(mo.getMonth()+1)+' – '+su.getDate()+'/'+(su.getMonth()+1),h:0}}m[k].h+=calc(r).x});return Object.values(m).sort((a,b)=>a.k<b.k?-1:1)}
 function remainingDays(from){let n=0,d=parse(from);const e=parse(END);while(d<=e){const s=iso(d);if(d.getDay()!==0&&!OFF.has(s))n++;d.setDate(d.getDate()+1)}return n}
 
 function render(){
-  const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?1:-1);
-  let xh=0;list.forEach(r=>xh+=calc(r).x);
+  const list=todos().sort((a,b)=>a.fecha<b.fecha?1:-1);
+  let xh=0,menos=0;list.forEach(r=>{const x=calc(r).x;xh+=x;if(x<0)menos-=x});
   const xe=xh*RATE, t=today();
-  $('kH').textContent=hh(xh);
-  $('kG').textContent=eur2(xe);$('kGb').textContent='a 11 € la hora';
+  $('kH').textContent=(xh<-1e-9?'\u2212':'')+hh(Math.abs(xh));$('kHe').textContent=menos>1e-9?'ya descontadas '+hm(menos)+' no trabajadas':'desde el 23/11';
+  $('kG').textContent=eurS(xe);$('kGb').textContent='a 11 € la hora';
   const SAL=salario();
   if(!SAL){$('kM').textContent='–';$('kMs').textContent='indica tu salario en «Ajustes»'}
   else{
   const DAILY=SAL/365, VAC=30*DAYS/365*DAILY, IND=12*DAYS/365*DAILY;
   const baseNet=(DAYS*DAILY+VAC)*NS+IND, nowFinal=baseNet+xe*NX;
   const need=GOAL-nowFinal;
-  const from=list.some(r=>r.fecha===t)||t<START?iso(new Date(parse(t<START?START:t).getTime()+864e5)):t;
+  const from=days[t]||t<START?iso(new Date(parse(t<START?START:t).getTime()+864e5)):t;
   const rd=from>END?0:remainingDays(from);
   if(need<=0){$('kM').textContent='Listo';$('kMs').textContent='ya llegas a 3.000 €'}
   else if(!rd){$('kM').textContent='–';$('kMs').textContent='no quedan días'}
   else{$('kM').textContent=hm(need/(RATE*NX)/rd);$('kMs').textContent='extra de media al día · '+rd+' días restantes'}
   }
   const tb=$('dW');tb.innerHTML='';
-  const addRow=(lab,h,cls)=>{const tr=document.createElement('tr');if(cls)tr.className=cls;[lab,hh(h),eur2(h*RATE)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)};
+  const addRow=(lab,h,cls)=>{const tr=document.createElement('tr');if(cls)tr.className=cls;[lab,(h<-1e-9?'\u2212':'')+hh(Math.abs(h)),eurS(h*RATE)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)};
   weeks(list).forEach(w=>addRow(w.lab,w.h));addRow('Total',xh,'tot');
   const L=$('log');
   if(!list.length){L.innerHTML='<li class="empty">Aún no hay días fichados.</li>';return}
   L.innerHTML='';
   list.forEach(r=>{const c=calc(r),li=document.createElement('li'),d=parse(r.fecha);
     const a=document.createElement('div');a.className='d';a.textContent=DN[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
-    const tg=r.todoExtra?(FEST[r.fecha]?'festivo · todo extra':'todo extra'):'';
-    if(tg){const s=document.createElement('span');s.className='tag';s.textContent=tg;a.appendChild(s)}
-    const b=document.createElement('div');b.className='t';b.textContent=horario(r,' y ')+' · '+hh(c.w);
-    const x=document.createElement('div');x.className='x';x.textContent='+'+hh(c.x);const xm=document.createElement('span');xm.className='xm';xm.textContent=eur2(c.x*RATE);x.appendChild(xm);
-    const e=document.createElement('button');e.className='g mini';e.textContent='Editar';e.onclick=()=>edit(r.fecha);
+    const tg=r.falta?'sin fichar':r.todoExtra?(FEST[r.fecha]?'festivo · todo extra':'todo extra'):'';
+    if(tg){const s=document.createElement('span');s.className='tag'+(r.falta?' falta':'');s.textContent=tg;a.appendChild(s)}
+    const b=document.createElement('div');b.className='t';b.textContent=r.falta?'No trabajado · '+hh(c.c)+' de contrato':horario(r,' y ')+' · '+hh(c.w);
+    const x=document.createElement('div');x.className='x'+(c.x<-1e-9?' neg':'');x.textContent=sg(c.x);const xm=document.createElement('span');xm.className='xm';xm.textContent=eurS(c.x*RATE);x.appendChild(xm);
+    const e=document.createElement('button');e.className='g mini';e.textContent=r.falta?'Fichar':'Editar';e.onclick=()=>r.falta?nuevo(r.fecha):edit(r.fecha);
     li.append(a,b,x,e);L.appendChild(li)});
 }
 
@@ -250,9 +257,10 @@ function edit(s){const r=days[s];$('fd').value=s;setTramos(r.tramos);$('fx').che
   let del=$('delb');if(!del){del=document.createElement('button');del.id='delb';del.type='button';del.className='g full';del.textContent='Borrar este día';$('f').appendChild(del)}
   del.onclick=()=>{$('dg').close();remove($('fd').value);del.remove();setTramos()}}
 
+function nuevo(s){const d=$('delb');if(d)d.remove();$('fd').value=s;setTramos();onDate();if(!$('dg').open)$('dg').showModal()}
 function preview(){updRm();const fd=$('fd').value,ts=getTramos();if(!fd||ts.some(t=>!t.e||!t.s)){$('pv').textContent='';return}
   const c=calc({fecha:fd,tramos:ts,todoExtra:$('fx').checked});
-  $('pv').textContent=hh(c.w)+' trabajadas · '+hh(c.c)+' de contrato · +'+hh(c.x)+' extra ('+eur2(c.x*RATE)+')'}
+  $('pv').textContent=hh(c.w)+' trabajadas · '+hh(c.c)+' de contrato · '+(c.x<-1e-9?sg(c.x)+' se descuentan ('+eurS(c.x*RATE)+')':sg(c.x)+' extra ('+eur2(c.x*RATE)+')')}
 
 /* Los días se guardan en este dispositivo (localStorage, clave «fichaje») */
 function saveLocal(){try{localStorage.setItem(KD,JSON.stringify(days));return true}catch(e){$('msg').textContent='No se pudo guardar en este móvil. Exporta una copia desde «Ajustes».';return false}}
@@ -265,7 +273,7 @@ window.addEventListener('pageshow',()=>{if(!$('delb'))$('fx').checked=days[$('fd
 $('fx').addEventListener('input',preview);
 $('addt').onclick=()=>{addTramo('','');preview();const ins=$('tr').lastChild.querySelector('input');ins.focus()};
 /* el formulario vive en una ventana: solo aparece al tocar «Fichar» o «Editar» */
-$('fi').addEventListener('click',()=>{const d=$('delb');if(d)d.remove();$('fd').value=today()<START?START:(today()>END?END:today());setTramos();onDate();$('dg').showModal()});
+$('fi').addEventListener('click',()=>nuevo(today()<START?START:(today()>END?END:today())));
 $('cx').addEventListener('click',()=>$('dg').close());
 $('dg').addEventListener('click',e=>{if(e.target===$('dg'))$('dg').close()});
 let mt;new MutationObserver(()=>{clearTimeout(mt);if($('msg').textContent)mt=setTimeout(()=>{$('msg').textContent=''},6000)}).observe($('msg'),{childList:true});
@@ -273,13 +281,14 @@ $('f').addEventListener('submit',e=>{e.preventDefault();const ts=getTramos().sor
   const r={fecha:$('fd').value,tramos:ts,todoExtra:$('fx').checked};
   $('dg').close();if(put(r))$('msg').textContent='Guardado: '+fdate(r.fecha)+'.';const d=$('delb');if(d)d.remove();setTramos(r.tramos)});
 
-function report(){const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
-  return ['Día\tHorario\tHoras extra'].concat(list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return DN[d.getDay()]+' '+fdate(r.fecha)+'\t'+horario(r,' y ')+'\t'+hh(c.x)})).join('\n')}
+function report(){const list=todos().sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
+  return ['Día\tHorario\tHoras extra'].concat(list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return DN[d.getDay()]+' '+fdate(r.fecha)+'\t'+horario(r,' y ')+'\t'+sg(c.x)})).join('\n')}
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(report());$('msg').textContent='Informe copiado.'}catch(e){$('msg').textContent='No se pudo copiar.'}};
 function pdf(){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;const doc=new J({unit:'mm',format:'a4'});
-  const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
+  const list=todos().sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
   doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(27,27,27);doc.text('Fichaje horas Manterola',15,18);
-  const body=list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return[DN[d.getDay()]+' '+fdate(r.fecha),r.tramos.map(t=>'de '+t.e+' a '+t.s).join(' y '),hh(c.x)]});
+  const body=list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return[DN[d.getDay()]+' '+fdate(r.fecha),r.falta?'Sin fichar (no trabajado)':r.tramos.map(t=>'de '+t.e+' a '+t.s).join(' y '),sg(c.x,'-')]});
+  body.push([{content:'Total',styles:{fontStyle:'bold'}},'',{content:sg(tot,'-'),styles:{fontStyle:'bold'}}]);
   doc.autoTable({theme:'grid',startY:24,styles:{fontSize:10,cellPadding:2.2,lineColor:[222,220,214],lineWidth:.2,textColor:[27,27,27]},headStyles:{fillColor:[241,236,230],textColor:[27,27,27],fontStyle:'bold'},
     head:[['Día','Horario','Horas extra']],body,columnStyles:{0:{cellWidth:32},2:{halign:'right',cellWidth:30}}});
   return doc.output('blob')}
