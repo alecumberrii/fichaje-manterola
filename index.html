@@ -53,6 +53,7 @@ input[type=date],input[type=time],input[type=text]{font:17px/22px -apple-system,
 #tr{display:grid;gap:10px}
 .tramo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
 .tramo .rm{min-height:44px}
+[hidden]{display:none!important}
 .chk{display:flex;align-items:center;gap:10px;font-size:17px;line-height:22px;letter-spacing:-.43px;color:var(--ink)}
 .chk input{width:22px;height:22px;accent-color:var(--acc)}
 button{font:600 17px/22px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.43px;min-height:50px;padding:0 20px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;transition:opacity .15s}
@@ -116,9 +117,10 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 <form id="f" autocomplete="off">
   <h2 id="dgt" tabindex="-1" autofocus>Fichar un día</h2>
   <label>Fecha<input type="date" id="fd" required min="2026-11-23" max="2027-01-06"></label>
+  <label class="chk"><input type="checkbox" id="nt" autocomplete="off"> No he trabajado este día</label>
   <div id="tr"></div>
   <button type="button" class="g addt mini" id="addt">+ Añadir otro tramo</button>
-  <label class="chk"><input type="checkbox" id="fx" autocomplete="off"> Festivo: todas las horas cuentan como extra</label>
+  <label class="chk" id="fxl"><input type="checkbox" id="fx" autocomplete="off"> Festivo: todas las horas cuentan como extra</label>
   <div class="prev" id="pv"></div>
   <div class="acc">
     <button type="submit" class="xl pri">Guardar</button>
@@ -161,7 +163,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 <ul class="log" id="log"></ul>
 
 <div class="row cprow"><button type="button" class="g" id="cp">Copiar informe</button><button type="button" class="g" id="aj-o" aria-haspopup="dialog">Ajustes</button></div>
-<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Si un día de contrato trabajas menos, la diferencia se descuenta de las horas extra; y un día de contrato ya pasado sin fichar cuenta como no trabajado y descuenta sus horas enteras (el día de hoy no se descuenta hasta mañana). Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
+<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Al fichar puedes marcar «No he trabajado este día» (también hoy) y sus horas de contrato se descuentan en el momento. Si un día de contrato trabajas menos, la diferencia se descuenta de las horas extra; y un día de contrato ya pasado sin fichar cuenta como no trabajado y descuenta sus horas enteras (el día de hoy no se descuenta hasta mañana). Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
 </main>
 <div class="fija">
   <div class="msg" id="msg" role="status"></div>
@@ -195,13 +197,13 @@ const contractH=s=>{const w=parse(s).getDay();if(w===0||FEST[s]||s<START)return 
 const autoX=s=>!!FEST[s]||s<START||parse(s).getDay()===0;
 const span=t=>{let w=(mins(t.s)-mins(t.e))/60;if(w<0)w+=24;return w};
 /* Cada día suma lo que pasa del contrato y resta lo que falta para llegar a él: x puede ser negativo */
-function calc(r){if(r.falta){const c=contractH(r.fecha);return{w:0,c,x:-c}}const w=r.tramos.reduce((a,t)=>a+span(t),0);const c=r.todoExtra?0:contractH(r.fecha);return{w,c,x:w-c}}
+function calc(r){if(r.falta||r.noTrabajado){const c=contractH(r.fecha);return{w:0,c,x:-c}}const w=r.tramos.reduce((a,t)=>a+span(t),0);const c=r.todoExtra?0:contractH(r.fecha);return{w,c,x:w-c}}
 /* Días de contrato ya pasados (hasta ayer) sin fichar: cuentan como no trabajados y restan sus horas de contrato */
 function faltas(){const out=[],t=today();let d=parse(START);while(true){const s=iso(d);if(s>=t||s>END)break;if(!days[s]&&contractH(s)>0)out.push({fecha:s,tramos:[],falta:true});d.setDate(d.getDate()+1)}return out}
 const todos=()=>Object.values(days).concat(faltas());
 const sg=(n,m='\u2212')=>(n<-1e-9?m:'+')+hm(Math.abs(n));
 const eurS=n=>(n<-1e-9?'\u2212':'')+eur2(Math.abs(n));
-const horario=(r,sep)=>r.falta?'Sin fichar':r.tramos.map(t=>t.e+'–'+t.s).join(sep);
+const horario=(r,sep)=>r.falta?'Sin fichar':r.noTrabajado?'No trabajado':r.tramos.map(t=>t.e+'–'+t.s).join(sep);
 const fdate=s=>s.split('-').reverse().join('/');
 
 function weeks(list){const m={};list.forEach(r=>{const d=parse(r.fecha),mo=new Date(d);mo.setDate(d.getDate()-((d.getDay()+6)%7));const k=iso(mo);if(!m[k]){const su=new Date(mo);su.setDate(mo.getDate()+6);m[k]={k,lab:'Semana '+mo.getDate()+'/'+(mo.getMonth()+1)+' – '+su.getDate()+'/'+(su.getMonth()+1),h:0}}m[k].h+=calc(r).x});return Object.values(m).sort((a,b)=>a.k<b.k?-1:1)}
@@ -233,9 +235,9 @@ function render(){
   L.innerHTML='';
   list.forEach(r=>{const c=calc(r),li=document.createElement('li'),d=parse(r.fecha);
     const a=document.createElement('div');a.className='d';a.textContent=DN[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
-    const tg=r.falta?'sin fichar':r.todoExtra?(FEST[r.fecha]?'festivo · todo extra':'todo extra'):'';
-    if(tg){const s=document.createElement('span');s.className='tag'+(r.falta?' falta':'');s.textContent=tg;a.appendChild(s)}
-    const b=document.createElement('div');b.className='t';b.textContent=r.falta?'No trabajado · '+hh(c.c)+' de contrato':horario(r,' y ')+' · '+hh(c.w);
+    const tg=r.falta?'sin fichar':r.noTrabajado?'no trabajado':r.todoExtra?(FEST[r.fecha]?'festivo · todo extra':'todo extra'):'';
+    if(tg){const s=document.createElement('span');s.className='tag'+(r.falta||r.noTrabajado?' falta':'');s.textContent=tg;a.appendChild(s)}
+    const b=document.createElement('div');b.className='t';b.textContent=r.falta||r.noTrabajado?'No trabajado · '+hh(c.c)+' de contrato':horario(r,' y ')+' · '+hh(c.w);
     const x=document.createElement('div');x.className='x'+(c.x<-1e-9?' neg':'');x.textContent=sg(c.x);const xm=document.createElement('span');xm.className='xm';xm.textContent=eurS(c.x*RATE);x.appendChild(xm);
     const e=document.createElement('button');e.className='g mini';e.textContent=r.falta?'Fichar':'Editar';e.onclick=()=>r.falta?nuevo(r.fecha):edit(r.fecha);
     li.append(a,b,x,e);L.appendChild(li)});
@@ -253,12 +255,16 @@ function updRm(){const rows=$('tr').children;for(const r of rows)r.querySelector
 function setTramos(ts){$('tr').innerHTML='';(ts&&ts.length?ts:[{e:'08:00',s:''}]).forEach(t=>addTramo(t.e,t.s));preview()}
 function getTramos(){return[...$('tr').children].map(r=>{const i=r.querySelectorAll('input');return{e:i[0].value,s:i[1].value}})}
 
-function edit(s){const r=days[s];$('fd').value=s;setTramos(r.tramos);$('fx').checked=!!r.todoExtra;preview();if(!$('dg').open)$('dg').showModal();
+function edit(s){const r=days[s];$('fd').value=s;$('nt').checked=!!r.noTrabajado;setTramos(r.tramos);$('fx').checked=!!r.todoExtra;preview();if(!$('dg').open)$('dg').showModal();
   let del=$('delb');if(!del){del=document.createElement('button');del.id='delb';del.type='button';del.className='g full';del.textContent='Borrar este día';$('f').appendChild(del)}
   del.onclick=()=>{$('dg').close();remove($('fd').value);del.remove();setTramos()}}
 
 function nuevo(s){const d=$('delb');if(d)d.remove();$('fd').value=s;setTramos();onDate();if(!$('dg').open)$('dg').showModal()}
-function preview(){updRm();const fd=$('fd').value,ts=getTramos();if(!fd||ts.some(t=>!t.e||!t.s)){$('pv').textContent='';return}
+/* «No he trabajado este día»: oculta los tramos y descuenta las horas de contrato del día, también hoy */
+function ntSync(){const on=$('nt').checked;['tr','addt','fxl'].forEach(id=>{$(id).hidden=on});$('tr').querySelectorAll('input').forEach(i=>{i.disabled=on})}
+function preview(){updRm();ntSync();const fd=$('fd').value;
+  if($('nt').checked){if(!fd){$('pv').textContent='';return}const c=contractH(fd);$('pv').textContent=c?'No trabajado · '+hh(c)+' de contrato · '+sg(-c)+' se descuentan ('+eurS(-c*RATE)+')':'Este día no tiene horas de contrato: no se descuenta nada';return}
+  const ts=getTramos();if(!fd||ts.some(t=>!t.e||!t.s)){$('pv').textContent='';return}
   const c=calc({fecha:fd,tramos:ts,todoExtra:$('fx').checked});
   $('pv').textContent=hh(c.w)+' trabajadas · '+hh(c.c)+' de contrato · '+(c.x<-1e-9?sg(c.x)+' se descuentan ('+eurS(c.x*RATE)+')':sg(c.x)+' extra ('+eur2(c.x*RATE)+')')}
 
@@ -267,10 +273,10 @@ function saveLocal(){try{localStorage.setItem(KD,JSON.stringify(days));return tr
 function put(r){days[r.fecha]=r;render();return saveLocal()}
 function remove(s){delete days[s];render();if(saveLocal())$('msg').textContent='Día borrado.'}
 
-const onDate=()=>{const s=$('fd').value;$('fx').checked=autoX(s);if(days[s]){setTramos(days[s].tramos);$('fx').checked=!!days[s].todoExtra}preview()};
+const onDate=()=>{const s=$('fd').value;$('fx').checked=autoX(s);$('nt').checked=false;if(days[s]){$('nt').checked=!!days[s].noTrabajado;setTramos(days[s].tramos);$('fx').checked=!!days[s].todoExtra}preview()};
 $('fd').addEventListener('change',onDate);$('fd').addEventListener('input',onDate);
 window.addEventListener('pageshow',()=>{if(!$('delb'))$('fx').checked=days[$('fd').value]?!!days[$('fd').value].todoExtra:autoX($('fd').value)});
-$('fx').addEventListener('input',preview);
+$('fx').addEventListener('input',preview);$('nt').addEventListener('input',preview);
 $('addt').onclick=()=>{addTramo('','');preview();const ins=$('tr').lastChild.querySelector('input');ins.focus()};
 /* el formulario vive en una ventana: solo aparece al tocar «Fichar» o «Editar» */
 $('fi').addEventListener('click',()=>nuevo(today()<START?START:(today()>END?END:today())));
@@ -278,7 +284,7 @@ $('cx').addEventListener('click',()=>$('dg').close());
 $('dg').addEventListener('click',e=>{if(e.target===$('dg'))$('dg').close()});
 let mt;new MutationObserver(()=>{clearTimeout(mt);if($('msg').textContent)mt=setTimeout(()=>{$('msg').textContent=''},6000)}).observe($('msg'),{childList:true});
 $('f').addEventListener('submit',e=>{e.preventDefault();const ts=getTramos().sort((a,b)=>a.e<b.e?-1:1);
-  const r={fecha:$('fd').value,tramos:ts,todoExtra:$('fx').checked};
+  const r=$('nt').checked?{fecha:$('fd').value,tramos:[],noTrabajado:true}:{fecha:$('fd').value,tramos:ts,todoExtra:$('fx').checked};
   $('dg').close();if(put(r))$('msg').textContent='Guardado: '+fdate(r.fecha)+'.';const d=$('delb');if(d)d.remove();setTramos(r.tramos)});
 
 function report(){const list=todos().sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
@@ -287,7 +293,7 @@ $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(report());$('m
 function pdf(){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;const doc=new J({unit:'mm',format:'a4'});
   const list=todos().sort((a,b)=>a.fecha<b.fecha?-1:1);let tot=0;
   doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(27,27,27);doc.text('Fichaje horas Manterola',15,18);
-  const body=list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return[DN[d.getDay()]+' '+fdate(r.fecha),r.falta?'Sin fichar (no trabajado)':r.tramos.map(t=>'de '+t.e+' a '+t.s).join(' y '),sg(c.x,'-')]});
+  const body=list.map(r=>{const c=calc(r);tot+=c.x;const d=parse(r.fecha);return[DN[d.getDay()]+' '+fdate(r.fecha),r.falta?'Sin fichar (no trabajado)':r.noTrabajado?'No trabajado':r.tramos.map(t=>'de '+t.e+' a '+t.s).join(' y '),sg(c.x,'-')]});
   body.push([{content:'Total',styles:{fontStyle:'bold'}},'',{content:sg(tot,'-'),styles:{fontStyle:'bold'}}]);
   doc.autoTable({theme:'grid',startY:24,styles:{fontSize:10,cellPadding:2.2,lineColor:[222,220,214],lineWidth:.2,textColor:[27,27,27]},headStyles:{fillColor:[241,236,230],textColor:[27,27,27],fontStyle:'bold'},
     head:[['Día','Horario','Horas extra']],body,columnStyles:{0:{cellWidth:32},2:{halign:'right',cellWidth:30}}});
@@ -307,6 +313,7 @@ $('dl').onclick=async()=>{const b=pdf();if(!b){$('msg').textContent='No se pudo 
 const norm=v=>{if(!v||!v.fecha)return null;let ts=Array.isArray(v.tramos)?v.tramos.filter(t=>t&&t.e&&t.s).map(t=>({e:String(t.e),s:String(t.s)})):[];
   if(!ts.length&&v.entrada&&v.salida)ts=[{e:String(v.entrada),s:String(v.salida)}];
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v.fecha))||ts.some(t=>!/^\d{2}:\d{2}$/.test(t.e)||!/^\d{2}:\d{2}$/.test(t.s)))return null;
+  if(v.noTrabajado)return{fecha:String(v.fecha),tramos:[],noTrabajado:true};
   return ts.length?{fecha:String(v.fecha),tramos:ts,todoExtra:!!v.todoExtra}:null};
 try{const raw=JSON.parse(localStorage.getItem(KD)||'{}');for(const k in raw){const n=norm(raw[k]);if(n)days[n.fecha]=n}}catch(e){days={}}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
