@@ -62,7 +62,7 @@ button:active{opacity:.6}
 button.g{background:var(--card2);color:var(--acc)}
 .ficha~.row button.g,.log button.g{background:var(--card)}
 .log button.g{background:var(--soft)}
-#delb{background:transparent;color:var(--red)}
+#delb,#cb-del{background:transparent;color:var(--red)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .addt{justify-self:start}
 .acc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -99,6 +99,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .mini{min-height:34px;padding:0 14px;font-size:15px;line-height:20px;letter-spacing:-.23px}
 .note{font-size:13px;line-height:18px;letter-spacing:-.08px;color:var(--mute);margin:12px 20px 0}
 .msg{font-size:15px;line-height:20px;letter-spacing:-.23px;color:var(--acc);min-height:20px;margin-top:8px}
+.log .t{overflow-wrap:anywhere}#cb-n{margin-top:10px;width:100%;background:var(--card)}
 .empty{color:var(--mute);padding:16px 0;display:block!important}
 .des{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px;line-height:20px;letter-spacing:-.23px;font-variant-numeric:tabular-nums}
 .des th,.des td{padding:10px 0 10px 12px;border-bottom:.5px solid var(--line);text-align:right;white-space:nowrap}
@@ -137,7 +138,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
   <p class="note" style="margin:0">Se guarda solo en este móvil. Sirve para calcular la media de horas extra al día para llegar a 3.000 € netos.</p>
   <button type="submit" class="pri">Guardar salario</button>
   <h3>Copia de seguridad</h3>
-  <p class="note" style="margin:0">Guarda tus días fichados en un archivo, o recupéralos desde una copia. Al importar, los días de la copia sustituyen a los de la misma fecha; el resto se conserva.</p>
+  <p class="note" style="margin:0">Guarda tus días fichados y tus cobros en un archivo, o recupéralos desde una copia. Al importar, los días de la copia sustituyen a los de la misma fecha; el resto se conserva.</p>
   <div class="acc">
     <button type="button" class="g" id="bx">Exportar copia</button>
     <button type="button" class="g" id="bi">Importar copia</button>
@@ -148,12 +149,29 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 </form>
 </dialog>
 
+<dialog id="cb" aria-labelledby="cbt">
+<form id="cbf" autocomplete="off" novalidate>
+  <h2 id="cbt" tabindex="-1" autofocus>Añadir cobro</h2>
+  <label>Fecha del cobro<input type="date" id="cb-f" required min="2026-11-23"></label>
+  <label>Importe recibido (€)<input type="text" id="cb-i" inputmode="decimal" placeholder="Ej.: 250,00"></label>
+  <label>Concepto (opcional)<input type="text" id="cb-c" maxlength="60" placeholder="Ej.: nómina de noviembre"></label>
+  <div class="amsg" id="cb-m" role="status"></div>
+  <div class="acc">
+    <button type="submit" class="xl pri">Guardar</button>
+    <button type="button" class="xl g" id="cb-x">Cancelar</button>
+  </div>
+  <button type="button" class="g" id="cb-del" hidden>Borrar este cobro</button>
+</form>
+</dialog>
+
 <section class="ficha" aria-label="Resumen">
   <div class="big">
     <div class="k"><span>Horas extra hechas</span><b id="kH">0 h</b><small id="kHe">desde el 23/11</small></div>
     <div class="k"><span>Ganado en horas extra</span><b id="kG">0 €</b><small id="kGb">a 11 € la hora</small></div>
     <div class="k"><span>Para 3.000 € netos</span><b id="kM">–</b><small id="kMs">de media al día</small></div>
     <div class="k fin"><span>Total ganado si terminas así</span><b id="kT">–</b><small id="kTs">neto a 06/01/2027 sin más horas extra</small></div>
+    <div class="k"><span>Ya cobrado</span><b id="kC">0 €</b><small id="kCs">sin cobros apuntados</small></div>
+    <div class="k"><span>Te queda por cobrar</span><b id="kP">–</b><small id="kPs">del total si terminas así</small></div>
   </div>
   <table class="des" aria-label="Ganado en horas extra por semana">
     <thead><tr><th>Ganado en horas extra</th><th>Horas</th><th>Importe</th></tr></thead>
@@ -161,11 +179,15 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
   </table>
 </section>
 
+<h2>Cobros</h2>
+<ul class="log" id="cbl"></ul>
+<button type="button" class="g" id="cb-n" aria-haspopup="dialog">+ Añadir cobro</button>
+
 <h2>Registro</h2>
 <ul class="log" id="log"></ul>
 
 <div class="row cprow"><button type="button" class="g" id="cp">Copiar informe</button><button type="button" class="g" id="aj-o" aria-haspopup="dialog">Ajustes</button></div>
-<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Al fichar puedes marcar «No he trabajado este día» (también hoy) y sus horas de contrato se descuentan en el momento. Si un día de contrato trabajas menos, la diferencia se descuenta de las horas extra; y un día de contrato ya pasado sin fichar cuenta como no trabajado y descuenta sus horas enteras (el día de hoy no se descuenta hasta mañana). Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. «Total ganado si terminas así» es ese neto del salario más lo ganado en horas extra hasta ahora, sin contar horas extra futuras. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
+<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Al fichar puedes marcar «No he trabajado este día» (también hoy) y sus horas de contrato se descuentan en el momento. Si un día de contrato trabajas menos, la diferencia se descuenta de las horas extra; y un día de contrato ya pasado sin fichar cuenta como no trabajado y descuenta sus horas enteras (el día de hoy no se descuenta hasta mañana). Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. «Total ganado si terminas así» es ese neto del salario más lo ganado en horas extra hasta ahora, sin contar horas extra futuras. «Te queda por cobrar» es ese total menos los cobros que apuntes (escribe lo que recibes, en neto). Los cobros no salen en la hoja de horas. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
 </main>
 <div class="fija">
   <div class="msg" id="msg" role="status"></div>
@@ -180,13 +202,13 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 const RATE=11, GOAL=3000, START='2026-11-24', END='2027-01-06';
 const DAYS=44, NS=0.9145, NX=1;
 /* El salario bruto anual no está en el código: se escribe una vez en «Ajustes» y se guarda solo en este dispositivo */
-const KD='fichaje', KS='fichaje-salario';
+const KD='fichaje', KS='fichaje-salario', KC='fichaje-cobros';
 const salario=()=>{const v=parseFloat(localStorage.getItem(KS));return v>0?v:0};
 const FEST={'2026-11-30':'San Saturnino','2026-12-03':'San Francisco Javier','2026-12-08':'Inmaculada','2026-12-25':'Navidad','2027-01-01':'Año Nuevo','2027-01-06':'Reyes'};
 const OFF=new Set(['2026-12-25']);
 const DN=['dom','lun','mar','mié','jue','vie','sáb'];
 const $=id=>document.getElementById(id);
-let days={};
+let days={}, cobros=[];
 
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
@@ -205,6 +227,10 @@ function faltas(){const out=[],t=today();let d=parse(START);while(true){const s=
 const todos=()=>Object.values(days).concat(faltas());
 const sg=(n,m='\u2212')=>(n<-1e-9?m:'+')+hm(Math.abs(n));
 const eurS=n=>(n<-1e-9?'\u2212':'')+eur2(Math.abs(n));
+/* Importe escrito a mano, en euros: admite 1200, 1200,50, 1200.50, 1.200 y 1.200,50. Devuelve NaN si no es válido */
+const importe=t=>{t=t.replace(/[\s€]/g,'');if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t))t=t.replace(/\./g,'');t=t.replace(',','.');return /^\d+(\.\d{1,2})?$/.test(t)?Number(t):NaN};
+const editable=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
+const cobrado=()=>cobros.reduce((a,c)=>a+Math.round(c.importe*100),0)/100;
 const horario=(r,sep)=>r.falta?'Sin fichar':r.noTrabajado?'No trabajado':r.tramos.map(t=>t.e+'–'+t.s).join(sep);
 const fdate=s=>s.split('-').reverse().join('/');
 
@@ -217,13 +243,17 @@ function render(){
   const xe=xh*RATE, t=today();
   $('kH').textContent=(xh<-1e-9?'\u2212':'')+hh(Math.abs(xh));$('kHe').textContent=menos>1e-9?'ya descontadas '+hm(menos)+' no trabajadas':'desde el 23/11';
   $('kG').textContent=eurS(xe);$('kGb').textContent='a 11 € la hora';
-  const SAL=salario();
-  if(!SAL){$('kM').textContent='–';$('kMs').textContent='indica tu salario en «Ajustes»';$('kT').textContent='–';$('kTs').textContent='indica tu salario en «Ajustes»'}
+  const SAL=salario(), cob=cobrado();
+  $('kC').textContent=eur2(cob);$('kCs').textContent=cobros.length?(cobros.length===1?'1 cobro apuntado':cobros.length+' cobros apuntados'):'sin cobros apuntados';
+  renderCobros();
+  if(!SAL){$('kM').textContent='–';$('kMs').textContent='indica tu salario en «Ajustes»';$('kT').textContent='–';$('kTs').textContent='indica tu salario en «Ajustes»';$('kP').textContent='–';$('kPs').textContent='indica tu salario en «Ajustes»'}
   else{
   const DAILY=SAL/365, VAC=30*DAYS/365*DAILY, IND=12*DAYS/365*DAILY;
   const baseNet=(DAYS*DAILY+VAC)*NS+IND, nowFinal=baseNet+xe*NX;
   /* Total neto al terminar el contrato si no haces más horas extra: el mismo cálculo que la media para 3.000 € */
   $('kT').textContent=eur2(nowFinal);$('kTs').textContent='neto a 06/01/2027: salario '+eur2(baseNet)+' + horas extra '+eurS(xe*NX);
+  const pend=Math.round((nowFinal-cob)*100)/100;
+  $('kP').textContent=eur2(Math.max(0,pend));$('kPs').textContent=pend<0?'has cobrado '+eur2(-pend)+' más que el total':'del total si terminas así';
   const need=GOAL-nowFinal;
   const from=days[t]||t<START?iso(new Date(parse(t<START?START:t).getTime()+864e5)):t;
   const rd=from>END?0:remainingDays(from);
@@ -246,6 +276,23 @@ function render(){
     const e=document.createElement('button');e.className='g mini';e.textContent=r.falta?'Fichar':'Editar';e.onclick=()=>r.falta?nuevo(r.fecha):edit(r.fecha);
     li.append(a,b,x,e);L.appendChild(li)});
 }
+
+/* Cobros: dinero ya recibido. Solo en este dispositivo (clave «fichaje-cobros») y en la copia de seguridad; no salen en el PDF ni en el informe */
+function renderCobros(){const L=$('cbl');L.innerHTML='';
+  if(!cobros.length){L.innerHTML='<li class="empty">Aún no has apuntado ningún cobro.</li>';return}
+  cobros.slice().sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:0).forEach(c=>{const li=document.createElement('li'),d=parse(c.fecha);
+    const a=document.createElement('div');a.className='d';a.textContent=DN[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
+    const t=document.createElement('div');t.className='t';t.textContent=c.concepto||'Cobro';
+    const x=document.createElement('div');x.className='x';x.textContent=eur2(c.importe);
+    const e=document.createElement('button');e.className='g mini';e.textContent='Editar';e.setAttribute('aria-label','Editar cobro del '+fdate(c.fecha));e.onclick=()=>abrirCobro(c);
+    li.append(a,t,x,e);L.appendChild(li)})}
+let cobroId=null;
+function abrirCobro(c){cobroId=c?c.id:null;$('cbt').textContent=c?'Editar cobro':'Añadir cobro';$('cb-f').max=today();
+  $('cb-f').value=c?c.fecha:today();$('cb-i').value=c?editable(c.importe):'';$('cb-c').value=c?c.concepto:'';$('cb-m').textContent='';$('cb-del').hidden=!c;$('cb').showModal()}
+function saveCobros(nuevos){try{localStorage.setItem(KC,JSON.stringify(nuevos))}catch(e){return false}cobros=nuevos;render();return true}
+const normC=v=>{if(!v)return null;const fecha=String(v.fecha),n=Math.round(Number(v.importe)*100)/100,concepto=String(v.concepto||'').slice(0,60);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||iso(parse(fecha))!==fecha||!(n>0)||!isFinite(n))return null;
+  return{id:String(v.id||[fecha,n,concepto].join('|')),fecha,importe:n,concepto}};
 
 /* tramos del formulario */
 function addTramo(e,s){const box=$('tr'),row=document.createElement('div');row.className='tramo';
@@ -320,26 +367,42 @@ const norm=v=>{if(!v||!v.fecha)return null;let ts=Array.isArray(v.tramos)?v.tram
   if(v.noTrabajado)return{fecha:String(v.fecha),tramos:[],noTrabajado:true};
   return ts.length?{fecha:String(v.fecha),tramos:ts,todoExtra:!!v.todoExtra}:null};
 try{const raw=JSON.parse(localStorage.getItem(KD)||'{}');for(const k in raw){const n=norm(raw[k]);if(n)days[n.fecha]=n}}catch(e){days={}}
+try{const raw=JSON.parse(localStorage.getItem(KC)||'[]');cobros=raw.map(normC).filter(Boolean)}catch(e){cobros=[]}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+$('cb-n').onclick=()=>abrirCobro(null);
+$('cb-x').onclick=()=>$('cb').close();
+$('cb').addEventListener('click',e=>{if(e.target===$('cb'))$('cb').close()});
+$('cbf').addEventListener('submit',e=>{e.preventDefault();const f=$('cb-f'),n=importe($('cb-i').value);
+  if(!f.value||!f.checkValidity()){$('cb-m').textContent='Elige una fecha entre el 23/11/2026 y hoy.';return}
+  if(!(n>0)){$('cb-m').textContent='Escribe un importe válido, por ejemplo 250,00.';return}
+  const c={id:cobroId||Date.now().toString(36)+Math.random().toString(36).slice(2,8),fecha:f.value,importe:n,concepto:$('cb-c').value.trim()};
+  if(!saveCobros(cobros.filter(x=>x.id!==c.id).concat(c))){$('cb-m').textContent='No se pudo guardar en este móvil.';return}
+  $('cb').close();$('msg').textContent='Cobro guardado: '+eur2(n)+'.'});
+$('cb-del').onclick=()=>{if(!saveCobros(cobros.filter(x=>x.id!==cobroId))){$('cb-m').textContent='No se pudo borrar.';return}$('cb').close();$('msg').textContent='Cobro borrado.'};
 
 /* Ajustes: salario y copia de seguridad */
 const am=t=>{$('am').textContent=t};
-$('aj-o').onclick=()=>{const s=salario();$('sal').value=s?s.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}):'';am('');$('aj').showModal()};
+$('aj-o').onclick=()=>{const s=salario();$('sal').value=s?editable(s):'';am('');$('aj').showModal()};
 $('ac').onclick=()=>$('aj').close();
 $('aj').addEventListener('click',e=>{if(e.target===$('aj'))$('aj').close()});
-$('af').addEventListener('submit',e=>{e.preventDefault();let t=$('sal').value.replace(/[\s€]/g,'');
-  if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');const v=parseFloat(t);
+$('af').addEventListener('submit',e=>{e.preventDefault();const t=$('sal').value.trim(),v=importe(t);
   if(!t){localStorage.removeItem(KS);render();am('Salario borrado de este móvil.');return}
   if(!(v>0)||!isFinite(v)){am('Escribe un importe válido, por ejemplo 15000,00.');return}
   try{localStorage.setItem(KS,String(Math.round(v*100)/100));render();am('Salario guardado en este móvil.')}catch(err){am('No se pudo guardar el salario.')}});
+const resumenCopia=(d,c)=>d+(d===1?' día':' días')+(c?' y '+c+(c===1?' cobro':' cobros'):'');
 $('bx').onclick=async()=>{const list=Object.values(days).sort((a,b)=>a.fecha<b.fecha?-1:1);
-  const data={app:'Fichaje Manterola',formato:1,exportado:new Date().toISOString(),dias:list};
-  try{const r=await entregar(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),'Fichaje_Manterola_copia_'+today()+'.json');am(r==='cancel'?'Exportación cancelada.':'Copia exportada: '+list.length+' días.')}catch(e){am('No se pudo exportar la copia.')}};
+  const data={app:'Fichaje Manterola',formato:1,exportado:new Date().toISOString(),dias:list,cobros};
+  try{const r=await entregar(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),'Fichaje_Manterola_copia_'+today()+'.json');am(r==='cancel'?'Exportación cancelada.':'Copia exportada: '+resumenCopia(list.length,cobros.length)+'.')}catch(e){am('No se pudo exportar la copia.')}};
 $('bi').onclick=()=>{$('bf').value='';$('bf').click()};
 $('bf').addEventListener('change',async()=>{const f=$('bf').files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());const src=Array.isArray(j)?j:Array.isArray(j.dias)?j.dias:Object.values(j||{});
-    const ok=src.map(norm).filter(Boolean);if(!ok.length){am('El archivo no contiene días fichados válidos.');return}
-    ok.forEach(r=>days[r.fecha]=r);render();if(saveLocal())am('Copia importada: '+ok.length+' días.')}
+    const ok=src.map(norm).filter(Boolean),cs=(j&&Array.isArray(j.cobros)?j.cobros:[]).map(normC).filter(Boolean);
+    if(!ok.length&&!cs.length){am('El archivo no contiene días fichados ni cobros válidos.');return}
+    /* Las copias antiguas no traen cobros: los que ya haya en el móvil se conservan */
+    const ids=new Set(cs.map(c=>c.id));
+    if(cs.length&&!saveCobros(cobros.filter(c=>!ids.has(c.id)).concat(cs))){am('No se pudieron guardar los cobros en este móvil.');return}
+    ok.forEach(r=>days[r.fecha]=r);render();if(saveLocal())am('Copia importada: '+resumenCopia(ok.length,cs.length)+'.')}
   catch(e){am('No se pudo leer el archivo. ¿Es una copia de Fichaje Manterola?')}});
 
 $('fd').value=today()<START?START:(today()>END?END:today());$('fx').checked=autoX($('fd').value);
