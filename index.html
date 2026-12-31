@@ -42,6 +42,7 @@ h1{font-size:34px;line-height:41px;margin:8px 0 4px;font-weight:700;letter-spaci
 .ficha{background:var(--card);border-radius:var(--r-card);padding:20px}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
 .k:first-child{grid-column:1/-1;padding-bottom:16px;border-bottom:.5px solid var(--line)}
+.k.fin{grid-column:1/-1;padding-top:16px;border-top:.5px solid var(--line)}
 .k span{font-size:13px;line-height:18px;letter-spacing:-.08px;color:var(--mute)}
 .k b{display:block;font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.26px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .k:first-child b{font-size:48px;line-height:56px;color:var(--acc);letter-spacing:-.5px}
@@ -152,6 +153,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
     <div class="k"><span>Horas extra hechas</span><b id="kH">0 h</b><small id="kHe">desde el 23/11</small></div>
     <div class="k"><span>Ganado en horas extra</span><b id="kG">0 €</b><small id="kGb">a 11 € la hora</small></div>
     <div class="k"><span>Para 3.000 € netos</span><b id="kM">–</b><small id="kMs">de media al día</small></div>
+    <div class="k fin"><span>Total ganado si terminas así</span><b id="kT">–</b><small id="kTs">neto a 06/01/2027 sin más horas extra</small></div>
   </div>
   <table class="des" aria-label="Ganado en horas extra por semana">
     <thead><tr><th>Ganado en horas extra</th><th>Horas</th><th>Importe</th></tr></thead>
@@ -163,7 +165,7 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 <ul class="log" id="log"></ul>
 
 <div class="row cprow"><button type="button" class="g" id="cp">Copiar informe</button><button type="button" class="g" id="aj-o" aria-haspopup="dialog">Ajustes</button></div>
-<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Al fichar puedes marcar «No he trabajado este día» (también hoy) y sus horas de contrato se descuentan en el momento. Si un día de contrato trabajas menos, la diferencia se descuenta de las horas extra; y un día de contrato ya pasado sin fichar cuenta como no trabajado y descuenta sus horas enteras (el día de hoy no se descuenta hasta mañana). Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
+<p class="note">Cálculo: el salario bruto anual que indiques en «Ajustes», prorrateado por día, más vacaciones no disfrutadas e indemnización al final. Contrato: 5 h de lunes a viernes y 3 h los sábados; lo que pase de eso es extra, sumando todos los tramos del día. Al fichar puedes marcar «No he trabajado este día» (también hoy) y sus horas de contrato se descuentan en el momento. Si un día de contrato trabajas menos, la diferencia se descuenta de las horas extra; y un día de contrato ya pasado sin fichar cuenta como no trabajado y descuenta sus horas enteras (el día de hoy no se descuenta hasta mañana). Las horas extra se pagan a 11 € la hora, sin descuentos. Neto del salario aproximado: 6,5 % de Seguridad Social y 2 % de IRPF. «Total ganado si terminas así» es ese neto del salario más lo ganado en horas extra hasta ahora, sin contar horas extra futuras. La media necesaria se reparte entre los días que quedan (sin domingos ni el 25/12).</p>
 </main>
 <div class="fija">
   <div class="msg" id="msg" role="status"></div>
@@ -216,10 +218,12 @@ function render(){
   $('kH').textContent=(xh<-1e-9?'\u2212':'')+hh(Math.abs(xh));$('kHe').textContent=menos>1e-9?'ya descontadas '+hm(menos)+' no trabajadas':'desde el 23/11';
   $('kG').textContent=eurS(xe);$('kGb').textContent='a 11 € la hora';
   const SAL=salario();
-  if(!SAL){$('kM').textContent='–';$('kMs').textContent='indica tu salario en «Ajustes»'}
+  if(!SAL){$('kM').textContent='–';$('kMs').textContent='indica tu salario en «Ajustes»';$('kT').textContent='–';$('kTs').textContent='indica tu salario en «Ajustes»'}
   else{
   const DAILY=SAL/365, VAC=30*DAYS/365*DAILY, IND=12*DAYS/365*DAILY;
   const baseNet=(DAYS*DAILY+VAC)*NS+IND, nowFinal=baseNet+xe*NX;
+  /* Total neto al terminar el contrato si no haces más horas extra: el mismo cálculo que la media para 3.000 € */
+  $('kT').textContent=eur2(nowFinal);$('kTs').textContent='neto a 06/01/2027: salario '+eur2(baseNet)+' + horas extra '+eurS(xe*NX);
   const need=GOAL-nowFinal;
   const from=days[t]||t<START?iso(new Date(parse(t<START?START:t).getTime()+864e5)):t;
   const rd=from>END?0:remainingDays(from);
